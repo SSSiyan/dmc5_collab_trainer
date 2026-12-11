@@ -117,6 +117,7 @@
         #include "mods/modNeroAlwaysInitialDT.hpp"
         #include "mods/NeroInfCalibur.hpp"
         #include "mods/SkipColorUpPartOfCS.hpp"
+        #include "mods/InfiniteTableHopper.hpp"
     // Dante
         #include "mods/BypassBPCav.hpp"
         #include "mods/DanteMaxSDT.hpp"
@@ -341,6 +342,7 @@ Mods::Mods()
         m_mods.emplace_back(std::make_unique<NeroAlwaysInitialDT>());
         m_mods.emplace_back(std::make_unique<NeroInfCalibur>());
         m_mods.emplace_back(std::make_unique<SkipColorUpPartOfCS>());
+        m_mods.emplace_back(std::make_unique<InfiniteTableHopper>());
     // Dante
         m_mods.emplace_back(std::make_unique<BypassBPCav>());
         m_mods.emplace_back(std::make_unique<DanteMaxSDT>());

@@ -304,10 +304,10 @@ set(MODS_SRC
     mods/DrawLines.cpp
     mods/SkipColorUpPartOfCS.hpp
     mods/SkipColorUpPartOfCS.cpp
-	
+
 	mods/TestLuaMod.hpp
 	mods/TestLuaMod.cpp
-	
+
 	mods/NeoBalrog.hpp
 	mods/NeoBalrog.cpp
 	
@@ -316,6 +316,8 @@ set(MODS_SRC
 	
 	mods/LuaDevilBreakerSwitcher.hpp
 	mods/LuaDevilBreakerSwitcher.cpp
+    mods/InfiniteTableHopper.hpp
+    mods/InfiniteTableHopper.cpp
 )
 
 set(HOOKS_SRC
