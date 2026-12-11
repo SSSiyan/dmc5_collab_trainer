@@ -318,6 +318,8 @@ set(MODS_SRC
 	mods/LuaDevilBreakerSwitcher.cpp
     mods/InfiniteTableHopper.hpp
     mods/InfiniteTableHopper.cpp
+    mods/FourStyleTableHopper.hpp
+    mods/FourStyleTableHopper.cpp
 )
 
 set(HOOKS_SRC
