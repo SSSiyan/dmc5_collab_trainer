@@ -320,6 +320,8 @@ set(MODS_SRC
     mods/InfiniteTableHopper.cpp
     mods/FourStyleTableHopper.hpp
     mods/FourStyleTableHopper.cpp
+    mods/CycleWeaponsBackwards.hpp
+    mods/CycleWeaponsBackwards.cpp
 )
 
 set(HOOKS_SRC

@@ -1,7 +1,7 @@
 #pragma once
 #include "Mod.hpp"
 #include "sdk/ReClass.hpp"
-#include "utility/Patch.hpp"
+// #include "utility/Patch.hpp"
 class FourStyleTableHopper : public Mod {
 public:
 	FourStyleTableHopper() = default;

@@ -132,6 +132,7 @@
         #include "mods/DanteVariableGuard.hpp"
         #include "mods/DanteRedlineCav.hpp"
         #include "mods/DanteSDTRework.hpp"
+     	#include "mods/CycleWeaponsBackwards.hpp"
     // V
     // Vergil
         #include "mods/VergilAirTrickNoSS.hpp"
@@ -360,6 +361,7 @@ Mods::Mods()
         m_mods.emplace_back(std::make_unique<AerialPushback>()); // init after AerialPushbackVertical // needs delta time mult
         m_mods.emplace_back(std::make_unique<DanteRedlineCav>());
         m_mods.emplace_back(std::make_unique<DanteSDTRework>());
+        m_mods.emplace_back(std::make_unique<CycleWeaponsBackwards>());
     // V
     // Vergil
         m_mods.emplace_back(std::make_unique<VergilAirTrickNoSS>());
