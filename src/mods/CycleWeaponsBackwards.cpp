@@ -10,7 +10,7 @@ bool CycleWeaponsBackwards::cheaton{ NULL };
 #if 1
 static naked void detour() { // swords
     __asm {
-        cmp [PlayerTracker::playerid], 1 //change this to the char number obviously
+        cmp [PlayerTracker::playerid], 1 // dante
         jne originalcode
 
         cmp byte ptr [CycleWeaponsBackwards::cheaton], 0
@@ -55,7 +55,7 @@ static naked void detour() { // swords
 
 static naked void detour2() { // guns
     __asm {
-        cmp [PlayerTracker::playerid], 1 //change this to the char number obviously
+        cmp [PlayerTracker::playerid], 1 // dante
         jne originalcode
 
         cmp byte ptr [CycleWeaponsBackwards::cheaton], 0
@@ -64,10 +64,10 @@ static naked void detour2() { // guns
         cheatcode:
         mov ecx, [rdi+0x00001944]
         push rax
-        mov rax, [rdi+0xef0]
+        mov rax, [rdi+0xef0] // app.PadInput
         test rax, rax
         je popcont
-        test dword ptr [rax+0x98], 0x2000 // r3
+        test dword ptr [rax+0x98], 0x2000 // padButton, r3
         pop rax
         jne backward
 
@@ -100,7 +100,7 @@ static naked void detour2() { // guns
 
 static naked void detour3() { // camera reset
     __asm {
-        cmp [PlayerTracker::playerid], 1 //change this to the char number obviously
+        cmp [PlayerTracker::playerid], 1 // dante
         jne originalcode
 
         cmp byte ptr [CycleWeaponsBackwards::cheaton], 1
@@ -129,7 +129,7 @@ std::optional<std::string> CycleWeaponsBackwards::on_initialize() {
     m_depends_on = { "PlayerTracker" };
     m_full_name_string = "Cycle Weapons Backwards While Holding R3";
     m_author_string = "SSSiyan";
-    m_description_string = "Hold R3 while cycling weapons to cycle backwards. Disables Camera Reset (R3).";
+    m_description_string = "Hold Camera Reset while cycling weapons to cycle backwards. Disables Camera Reset (R3).";
 
     set_up_hotkey();
 

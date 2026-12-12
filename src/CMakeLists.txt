@@ -322,6 +322,10 @@ set(MODS_SRC
     mods/FourStyleTableHopper.cpp
     mods/CycleWeaponsBackwards.hpp
     mods/CycleWeaponsBackwards.cpp
+    mods/DirectionalInputReading.hpp
+    mods/DirectionalInputReading.cpp
+    mods/DirectionalTimer.hpp
+    mods/DirectionalTimer.cpp
 )
 
 set(HOOKS_SRC
