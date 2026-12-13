@@ -106,7 +106,7 @@ private:
     enum PanelID_ : uint8_t;
     enum OptionID_ : uint8_t;
 
-    static constexpr char TRAINER_VERSION_STR[] = "TU6 2.0.0 PRE RELEASE 7";
+    static constexpr char TRAINER_VERSION_STR[] = "TU6 2.0.0 PRE RELEASE 6";
 
     void initialize_game_specifics();
 
@@ -231,6 +231,8 @@ private: // D3D12 Init
     bool create_command_allocator_d3d12();
     bool create_command_list_d3d12();
     bool create_render_target_d3d12();
+    void wait_for_gpu_d3d12();
+    void shutdown_imgui_context();
 
 private: //DXGI members
 	DXGI_SWAP_CHAIN_DESC m_swap_desc{};
@@ -250,6 +252,7 @@ private: // D3D12 members
         D3D12_CPU_DESCRIPTOR_HANDLE rt_cpu_desc_handle{};
         ComPtr<ID3D12Resource> rt{};
         ComPtr<ID3D12CommandAllocator> command_allocator{};
+        UINT64 fence_value{ 0 };
     };
 
     struct {
@@ -259,6 +262,9 @@ private: // D3D12 members
         ComPtr<ID3D12DescriptorHeap> pd3d_rtv_desc_heap{};
         ComPtr<ID3D12DescriptorHeap> pd3d_srv_desc_heap{};
         ComPtr<ID3D12GraphicsCommandList> pd3d_command_list{};
+        ComPtr<ID3D12Fence> fence{};
+        HANDLE fence_event{ nullptr };
+        UINT64 fence_value{ 0 };
 
         D3D12_CPU_DESCRIPTOR_HANDLE get_cpu_rtv(ID3D12Device* device, uint64_t rtv_index) const {
             return { pd3d_rtv_desc_heap->GetCPUDescriptorHandleForHeapStart().ptr +

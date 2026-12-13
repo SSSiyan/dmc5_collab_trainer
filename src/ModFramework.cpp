@@ -106,13 +106,15 @@ ModFramework::ModFramework()
 ModFramework::~ModFramework() {
     m_signal_close_explorer_thread = true;
 
-    if (m_is_d3d11) ImGui_ImplDX11_Shutdown();
-    if (m_is_d3d12) ImGui_ImplDX12_Shutdown();
+    if (m_is_d3d12) {
+        wait_for_gpu_d3d12();
+    }
 
-    ImGui_ImplWin32_Shutdown();
-    if (m_initialized)
-    {
-        ImGui::DestroyContext();
+    shutdown_imgui_context();
+
+    if (m_d3d12.fence_event != nullptr) {
+        CloseHandle(m_d3d12.fence_event);
+        m_d3d12.fence_event = nullptr;
     }
 
     // Save config if the game gets closed
@@ -281,6 +283,7 @@ void ModFramework::set_style(const float& scale) noexcept {
 
     // Font
     auto& io = ImGui::GetIO();
+    io.Fonts->Clear();
     ImFontConfig font_cfg;
     font_cfg.FontDataOwnedByAtlas = false;
 
@@ -555,7 +558,14 @@ void ModFramework::on_frame_d3d12() {
 
     //Rendering
     const UINT back_buffer_idx = m_d3d12_hook->get_swap_chain()->GetCurrentBackBufferIndex();
-    const auto& bb_frame_context = m_d3d12.frame_context[back_buffer_idx];
+    auto& bb_frame_context = m_d3d12.frame_context[back_buffer_idx];
+
+    if (m_d3d12.fence != nullptr && m_d3d12.fence_event != nullptr && bb_frame_context.fence_value > 0 &&
+        m_d3d12.fence->GetCompletedValue() < bb_frame_context.fence_value) {
+        if (SUCCEEDED(m_d3d12.fence->SetEventOnCompletion(bb_frame_context.fence_value, m_d3d12.fence_event))) {
+            WaitForSingleObject(m_d3d12.fence_event, INFINITE);
+        }
+    }
 
     constexpr float clear_color[]{ 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -613,9 +623,13 @@ void ModFramework::on_frame_d3d12() {
         m_d3d12.pd3d_command_list->ResourceBarrier(1, &barrier);
     }
 
-    m_d3d12.pd3d_command_list->Close();
+    if (SUCCEEDED(m_d3d12.pd3d_command_list->Close())) {
+        command_queue->ExecuteCommandLists(1, reinterpret_cast<ID3D12CommandList* const*>(m_d3d12.pd3d_command_list.GetAddressOf()));
 
-    command_queue->ExecuteCommandLists(1, reinterpret_cast<ID3D12CommandList* const*>(m_d3d12.pd3d_command_list.GetAddressOf()));
+        if (m_d3d12.fence != nullptr && SUCCEEDED(command_queue->Signal(m_d3d12.fence.Get(), ++m_d3d12.fence_value))) {
+            bb_frame_context.fence_value = m_d3d12.fence_value;
+        }
+    }
 
     ImGui::UpdatePlatformWindows();
 
@@ -652,6 +666,14 @@ void ModFramework::on_reset(const UINT& width, const UINT& height) {
         }
     }
 
+    // Reseting the size and pos conds
+    if (UI::Vec2{ width, height } != last_size) {
+        reset_window_transforms("##SSSiyan's Collaborative Trainer");
+        reset_window_transforms("Settings");
+    }
+
+    last_size = UI::Vec2{ width, height };
+
     // Crashes if we don't release it at this point.
     if (m_is_d3d11) {
         if (m_initialized)
@@ -667,26 +689,69 @@ void ModFramework::on_reset(const UINT& width, const UINT& height) {
         }
     }
 
-    // Reseting the size and pos conds
-    if (UI::Vec2{ width, height } != last_size) {
-        reset_window_transforms("##SSSiyan's Collaborative Trainer");
-        reset_window_transforms("Settings");
+    m_initialized = false;
+}
+
+void ModFramework::shutdown_imgui_context()
+{
+    if (ImGui::GetCurrentContext() == nullptr) {
+        return;
     }
 
-    last_size = UI::Vec2{ width, height };
+    auto& io = ImGui::GetIO();
+    if (io.BackendRendererName != nullptr) {
+        if (m_is_d3d11) {
+            ImGui_ImplDX11_Shutdown();
+        }
+        if (m_is_d3d12) {
+            ImGui_ImplDX12_Shutdown();
+        }
+    }
 
-    m_initialized = false;
+    if (io.BackendPlatformName != nullptr) {
+        ImGui_ImplWin32_Shutdown();
+    }
+
+    ImGui::DestroyContext();
+}
+
+void ModFramework::wait_for_gpu_d3d12()
+{
+    if (m_d3d12_hook == nullptr || m_d3d12.fence == nullptr || m_d3d12.fence_event == nullptr) {
+        return;
+    }
+
+    auto command_queue = m_d3d12_hook->get_command_queue();
+    if (command_queue == nullptr) {
+        return;
+    }
+
+    const UINT64 fence_val = ++m_d3d12.fence_value;
+    if (SUCCEEDED(command_queue->Signal(m_d3d12.fence.Get(), fence_val))) {
+        if (m_d3d12.fence->GetCompletedValue() < fence_val) {
+            if (SUCCEEDED(m_d3d12.fence->SetEventOnCompletion(fence_val, m_d3d12.fence_event))) {
+                WaitForSingleObject(m_d3d12.fence_event, INFINITE);
+            }
+        }
+    }
 }
 
 void ModFramework::reset_d3d11()
 {
-    ImGui_ImplDX11_Shutdown();
+    shutdown_imgui_context();
     m_d3d11 = {};
 }
 
 void ModFramework::reset_d3d12()
 {
-    ImGui_ImplDX12_Shutdown();
+    wait_for_gpu_d3d12();
+    shutdown_imgui_context();
+
+    if (m_d3d12.fence_event != nullptr) {
+        CloseHandle(m_d3d12.fence_event);
+        m_d3d12.fence_event = nullptr;
+    }
+
     m_d3d12 = {};
 }
 
@@ -817,6 +882,8 @@ bool ModFramework::initialize() {
         spdlog::info("[D3D11] Window Handle: {0:x}", reinterpret_cast<uintptr_t>(m_wnd));
         spdlog::info("[D3D11] Initializing ImGui");
 
+        shutdown_imgui_context();
+
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
 
@@ -834,6 +901,7 @@ bool ModFramework::initialize() {
 
         if (!ImGui_ImplWin32_Init(m_wnd)) {
             spdlog::error("[D3D11] Failed to initialize ImGui.");
+            reset_d3d11();
             return false;
         }
 
@@ -841,6 +909,7 @@ bool ModFramework::initialize() {
 
         if (!ImGui_ImplDX11_Init(pd3d_device, context.Get())) {
             spdlog::error("[D3D11] Failed to initialize ImGui.");
+            reset_d3d11();
             return false;
         }
 
@@ -949,21 +1018,37 @@ bool ModFramework::initialize() {
             return false;
         }
 
-        if (!create_rtv_descriptor_heap_d3d12()) {
-            spdlog::error("[D3D12] Failed to create RTV Descriptor.");
+        if (FAILED(pd3d_device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_d3d12.fence)))) {
+            spdlog::error("[D3D12] Failed to create Fence.");
             return false;
         }
 
-        if (!create_srv_descriptor_heap_d3d12(8)) {
+        m_d3d12.fence_event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        if (m_d3d12.fence_event == nullptr) {
+            spdlog::error("[D3D12] Failed to create Fence Event.");
+            return false;
+        }
+
+        if (!create_rtv_descriptor_heap_d3d12()) {
+            spdlog::error("[D3D12] Failed to create RTV Descriptor.");
+            reset_d3d12();
+            return false;
+        }
+
+        if (!create_srv_descriptor_heap_d3d12(9)) {
             spdlog::error("[D3D12] Failed to create SRV Descriptor.");
+            reset_d3d12();
             return false;
         }
 
         if(!create_render_target_d3d12())
         {
             spdlog::error("[D3D12] Failed to create RenderTargets.");
+            reset_d3d12();
             return false;
         }
+
+        shutdown_imgui_context();
 
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
@@ -980,6 +1065,7 @@ bool ModFramework::initialize() {
 
         if (!ImGui_ImplWin32_Init(m_wnd)) {
             spdlog::error("[D3D12] Failed to initialize ImGui ImplWin32.");
+            reset_d3d12();
             return false;
         }
 
@@ -987,12 +1073,13 @@ bool ModFramework::initialize() {
         const auto& backbuffer = m_d3d12.frame_context[0].rt;
         const auto bb_desc = backbuffer->GetDesc();
 
-        if (!ImGui_ImplDX12_Init(pd3d_device, 1,
+        if (!ImGui_ImplDX12_Init(pd3d_device, static_cast<int>(m_d3d12.original_buffer_count * 2),
             bb_desc.Format, m_d3d12.pd3d_srv_desc_heap.Get(),
             m_d3d12.get_cpu_srv(pd3d_device, 0),
             m_d3d12.get_gpu_srv(pd3d_device, 0)))
         {
             spdlog::error("[D3D12] Failed to initialize ImGui ImplDX12.");
+            reset_d3d12();
             return false;
         }
 
@@ -1006,6 +1093,7 @@ bool ModFramework::initialize() {
         auto cmd_queue = m_d3d12_hook->get_command_queue();
         if (cmd_queue == nullptr) {
             spdlog::error("[D3D12] Failed to retrieve the command queue for loading textures!");
+            reset_d3d12();
             return false;
         }
 
@@ -1194,7 +1282,7 @@ void ModFramework::focus_tab(const std::string_view& window_name)
 
 bool ModFramework::is_window_focused(const std::string_view& window_name)
 {
-    if (!m_initialized)
+    if (!m_initialized || ImGui::GetCurrentContext() == nullptr)
     {
         return false;
     }
@@ -1207,7 +1295,7 @@ bool ModFramework::is_window_focused(const std::string_view& window_name)
 
 void ModFramework::reset_window_transforms(const std::string_view& window_name)
 {
-    if(!m_initialized)
+    if (!m_initialized || ImGui::GetCurrentContext() == nullptr)
     {
         return;
     }
